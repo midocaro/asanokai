@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>朝の会 日付読み上げ</title>
+  <style>
+    :root {
+      --bg-color: #fff0f5;
+      --panel-color: #ffffff;
+      --accent-color: #ff69b4;
+      --gaze-color: #00bfff;
+      --text-color: #333;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      background-color: var(--bg-color);
+      background-image: 
+        radial-gradient(#ffd1dc 15%, transparent 16%), 
+        radial-gradient(#ffd1dc 15%, transparent 16%);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+      position: relative;
+    }
+
+    /* 空きスペースのイラスト装飾 */
+    .decorations {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .deco {
+      position: absolute;
+      opacity: 0.8;
+      animation: float 3s ease-in-out infinite alternate;
+      font-size: 8vh;
+    }
+
+    @keyframes float {
+      0% { transform: translateY(0px) rotate(0deg); }
+      100% { transform: translateY(15px) rotate(5deg); }
+    }
+
+    .deco-sun {
+      top: 8%;
+      left: 5%;
+      font-size: 12vh;
+      animation-duration: 4s;
+    }
+
+    .deco-bird {
+      top: 15%;
+      right: 8%;
+      animation-duration: 2.5s;
+    }
+
+    .deco-flower1 {
+      bottom: 18%;
+      left: 8%;
+      animation-duration: 3.5s;
+    }
+
+    .deco-flower2 {
+      bottom: 12%;
+      right: 5%;
+      animation-duration: 3s;
+      font-size: 10vh;
+    }
+
+    /* 上部切り替えスイッチ＆視線入力コントロール */
+    header {
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      z-index: 100;
+      position: relative;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: #eee;
+      border-radius: 25px;
+      padding: 4px;
+      flex: 1;
+      min-width: 280px;
+      max-width: 520px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 8px 6px;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      transition: 0.2s;
+      background: transparent;
+      color: #666;
+      line-height: 1.2;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      .mode-btn {
+        font-size: 15px;
+        padding: 10px;
+      }
+    }
+
+    .mode-btn.active {
+      background: var(--accent-color);
+      color: white;
+    }
+
+    /* 視線入力設定バー */
+    .gaze-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f0f8ff;
+      border: 2px solid #b0e0e6;
+      border-radius: 25px;
+      padding: 4px 10px;
+    }
+
+    .gaze-toggle-btn {
+      border: none;
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #dceef8;
+      color: #005f87;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .gaze-toggle-btn.active {
+      background: var(--gaze-color);
+      color: white;
+      box-shadow: 0 2px 8px rgba(0, 191, 255, 0.4);
+    }
+
+    .gaze-time-select {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .gaze-time-select.visible {
+      display: flex;
+    }
+
+    .time-chip {
+      border: 1px solid var(--gaze-color);
+      background: white;
+      color: #0077a3;
+      border-radius: 12px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .time-chip.active {
+      background: #0077a3;
+      color: white;
+    }
+
+    /* 各画面の基本設定 */
+    .screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 15px 20px;
+      animation: fadeIn 0.3s;
+      z-index: 10;
+      position: relative;
+      min-height: 0;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 自動読み上げ用のでっかいボタン */
+    .auto-tap-area {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8vw;
+      font-weight: bold;
+      text-align: center;
+      cursor: pointer;
+      line-height: 1.5;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 30px;
+      box-shadow: 0 8px 15px rgba(255, 105, 180, 0.2);
+      position: relative;
+      overflow: hidden;
+      border: 4px solid transparent;
+    }
+
+    /* パネルのグリッドレイアウト */
+    .grid {
+      display: grid;
+      gap: 12px;
+      width: 100%;
+      max-width: 1050px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .panel {
+      background: white;
+      border: 3px solid var(--accent-color);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      font-weight: bold;
+      box-shadow: 0 6px 0 var(--accent-color);
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.2s;
+      color: var(--text-color);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel:active {
+      transform: translateY(6px);
+      box-shadow: none;
+    }
+
+    .grid-month {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+    }
+
+    .grid-day {
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .grid-day .panel {
+      font-size: 24px;
+      border-radius: 14px;
+    }
+
+    .grid-week {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .grid-weather {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 15px;
+    }
+
+    /* 視線入力モード時のターゲット強調＆プログレス表示 */
+    body.gaze-mode-on .gaze-target:hover {
+      border-color: var(--gaze-color);
+      background-color: #f0faff;
+    }
+
+    .gaze-progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 10px;
+      width: 0%;
+      background: linear-gradient(90deg, #00bfff, #1e90ff);
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .gaze-ring-overlay {
+      position: fixed;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 12px rgba(0, 191, 255, 0.6);
+    }
+
+    .gaze-ring-overlay svg {
+      width: 68px;
+      height: 68px;
+      transform: rotate(-90deg);
+    }
+
+    .gaze-ring-bg {
+      fill: none;
+      stroke: #e0f2fe;
+      stroke-width: 7;
+    }
+
+    .gaze-ring-fg {
+      fill: none;
+      stroke: var(--gaze-color);
+      stroke-width: 7;
+      stroke-linecap: round;
+      stroke-dasharray: 175.9;
+      stroke-dashoffset: 175.9;
+    }
+
+    /* 質問テキスト（吹き出し風） */
+    .instruction {
+      font-size: 26px;
+      margin-bottom: 12px;
+      font-weight: bold;
+      color: var(--accent-color);
+      background: white;
+      padding: 6px 28px;
+      border-radius: 30px;
+      border: 3px dashed var(--accent-color);
+      box-shadow: 0 4px 0 rgba(255, 105, 180, 0.2);
+    }
+
+    /* 下部のナビゲーション */
+    #select-nav {
+      padding: 8px 20px 16px;
+      display: none;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 1050px;
+      margin: 0 auto;
+      z-index: 10;
+      position: relative;
+    }
+
+    .nav-btn {
+      font-size: 22px;
+      padding: 12px 28px;
+      border: 3px solid var(--accent-color);
+      border-radius: 15px;
+      background: white;
+      color: var(--accent-color);
+      font-weight: bold;
+      box-shadow: 0 4px 0 var(--accent-color);
+      cursor: pointer;
+      transition: 0.1s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .nav-btn:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: none;
+    }
+
+    .nav-btn:disabled {
+      border-color: #ccc;
+      color: #aaa;
+      box-shadow: 0 4px 0 #ccc;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- 視線注視インジケーター（カーソル追従リング） -->
+<div id="gaze-ring" class="gaze-ring-overlay">
+  <svg viewBox="0 0 64 64">
+    <circle class="gaze-ring-bg" cx="32" cy="32" r="28"></circle>
+    <circle id="gaze-ring-progress" class="gaze-ring-fg" cx="32" cy="32" r="28"></circle>
+  </svg>
+</div>
+
+<div class="decorations">
+  <div class="deco deco-sun">☀️</div>
+  <div class="deco deco-bird">🐥</div>
+  <div class="deco deco-flower1">🌷</div>
+  <div class="deco deco-flower2">🍀</div>
+</div>
+
+<header>
+  <div class="mode-switch">
+    <button class="mode-btn active gaze-target" data-mode="auto" onclick="switchMode('auto')">自動読み上げ</button>
+    <button class="mode-btn gaze-target" data-mode="auto-noday" onclick="switchMode('auto-noday')">自動読み上げ<br>（曜日なし）</button>
+    <button class="mode-btn gaze-target" id="btn-select" data-mode="select" onclick="switchMode('select')">セレクト</button>
+  </div>
+
+  <!-- 視線入力切り替え＆時間設定 -->
+  <div class="gaze-controls">
+    <button id="btn-gaze-toggle" class="gaze-toggle-btn" onclick="toggleGazeMode()">
+      👁️ 視線入力: <span id="gaze-status-text">OFF</span>
+    </button>
+    <div id="gaze-time-options" class="gaze-time-select">
+      <button class="time-chip" data-ms="1000" onclick="setGazeDuration(1000)">1.0秒</button>
+      <button class="time-chip active" data-ms="1500" onclick="setGazeDuration(1500)">1.5秒</button>
+      <button class="time-chip" data-ms="2000" onclick="setGazeDuration(2000)">2.0秒</button>
+      <button class="time-chip" data-ms="3000" onclick="setGazeDuration(3000)">3.0秒</button>
+    </div>
+  </div>
+</header>
+
+<!-- 自動読み上げ（曜日あり） -->
+<div id="screen-auto" class="screen active">
+  <div class="auto-tap-area gaze-target" id="auto-tap-area" onclick="handleAutoTap()"></div>
+</div>
+
+<!-- 自動読み上げ（曜日なし） -->
+<div id="screen-auto-noday" class="screen">
+  <div class="auto-tap-area gaze-target" id="auto-noday-tap-area" onclick="handleAutoNoDayTap()"></div>
+</div>
+
+<!-- セレクトモードの各画面 -->
+<div id="select-start" class="screen">
+  <div class="auto-tap-area gaze-target" onclick="selectStep('month', 'きょうは')">
+    今日は...
+  </div>
+</div>
+
+<div id="select-month" class="screen">
+  <div class="instruction">何月ですか？ 📅</div>
+  <div id="grid-month" class="grid grid-month"></div>
+</div>
+
+<div id="select-day" class="screen">
+  <div class="instruction">何日ですか？ 📝</div>
+  <div id="grid-day" class="grid grid-day"></div>
+</div>
+
+<div id="select-week" class="screen">
+  <div class="instruction">何曜日ですか？ 🏫</div>
+  <div id="grid-week" class="grid grid-week"></div>
+</div>
+
+<!-- お天気画面（すべてのモードで共有） -->
+<div id="select-weather" class="screen">
+  <div class="instruction">お天気はどうですか？ 🌤️</div>
+  <div id="grid-weather" class="grid grid-weather"></div>
+</div>
+
+<footer id="select-nav">
+  <button class="nav-btn gaze-target" id="btn-back" onclick="goSelectNav(-1)">◀ 戻る</button>
+  <button class="nav-btn gaze-target" id="btn-forward" onclick="goSelectNav(1)">進む ▶</button>
+</footer>
+
+<script>
+  let currentMode = 'auto';
+  let voices = [];
+  const selectFlow = ['select-start', 'select-month', 'select-day', 'select-week', 'select-weather'];
+  let currentSelectStep = 0;
+  let resetTimeout;
+
+  // 視線入力（注視クリック）用変数
+  let isGazeMode = false;
+  let gazeDuration = 1500; // デフォルト1.5秒
+  let activeGazeTarget = null;
+  let gazeStartTime = 0;
+  let gazeAnimFrame = null;
+  let screenChangeCooldownUntil = 0; // 画面遷移直後の誤爆防止タイマー
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // 175.9
+
+  const regularWeathers = [
+    { text: "晴れ", icon: "☀️" },
+    { text: "くもり", icon: "☁️" },
+    { text: "雨", icon: "☔️" },
+    { text: "雪", icon: "⛄️" }
+  ];
+
+  const jokeWeathers = [
+    { text: "カレー", icon: "🍛" },
+    { text: "ハンバーグ", icon: "🍔" },
+    { text: "からあげ", icon: "🍗" },
+    { text: "ラーメン", icon: "🍜" },
+    { text: "おすし", icon: "🍣" },
+    { text: "ケーキ", icon: "🍰" },
+    { text: "バナナ", icon: "🍌" },
+    { text: "りんご", icon: "🍎" },
+    { text: "ぶた", icon: "🐖" },
+    { text: "ゴリラ", icon: "🦍" },
+    { text: "パンダ", icon: "🐼" },
+    { text: "ライオン", icon: "🦁" },
+    { text: "カブトムシ", icon: "🪲" },
+    { text: "ティラノサウルス", icon: "🦖" },
+    { text: "イルカ", icon: "🐬" },
+    { text: "カエル", icon: "🐸" },
+    { text: "ランドセル", icon: "🎒" },
+    { text: "うわばき", icon: "👞" },
+    { text: "けしごむ", icon: "🧽" },
+    { text: "しゅくだい", icon: "📝" },
+    { text: "ふとん", icon: "🛌" },
+    { text: "おなら", icon: "💨" },
+    { text: "にんじゃ", icon: "🥷" },
+    { text: "おばけ", icon: "👻" },
+    { text: "ＵＦＯ", icon: "🛸" }
+  ];
+
+  function loadVoices() {
+    voices = window.speechSynthesis.getVoices();
+  }
+  loadVoices();
+  if (window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function getFemaleVoice() {
+    return voices.find(
+      v =>
+        v.lang.includes('ja') &&
+        (
+          v.name.includes('Kyoko') ||
+          v.name.includes('Nanami') ||
+          v.name.includes('Google')
+        )
+    ) || null;
+  }
+
+  function speak(text) {
+    window.speechSynthesis.cancel();
+
+    const ut = new SpeechSynthesisUtterance(text);
+    ut.lang = 'ja-JP';
+    ut.rate = 0.9;
+    ut.pitch = 1.2;
+
+    const female = getFemaleVoice();
+    if (female) {
+      ut.voice = female;
+    }
+
+    window.speechSynthesis.speak(ut);
+  }
+
+  function getTokyoDate() {
+    const formatter = new Intl.DateTimeFormat('ja-JP', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      weekday: 'short'
+    });
+
+    const parts = formatter.formatToParts(new Date());
+    const result = {};
+
+    parts.forEach(part => {
+      if (part.type !== 'literal') {
+        result[part.type] = part.value;
+      }
+    });
+
+    return {
+      year: Number(result.year),
+      month: Number(result.month),
+      day: Number(result.day),
+      weekday: result.weekday
+    };
+  }
+
+  function initApp() {
+    const tokyo = getTokyoDate();
+    const m = tokyo.month;
+    const d = tokyo.day;
+    const w = tokyo.weekday;
+
+    document.getElementById('auto-tap-area').innerHTML =
+      `きょうは<br>${m}月${d}日<br>${w}曜日です✨`;
+
+    document.getElementById('auto-noday-tap-area').innerHTML =
+      `きょうは<br>${m}月${d}日です✨`;
+
+    createPanels();
+    setupGazeInput();
+  }
+
+  /* ============================
+     視線入力（注視選択）制御
+     ============================ */
+  function toggleGazeMode() {
+    isGazeMode = !isGazeMode;
+    const btn = document.getElementById('btn-gaze-toggle');
+    const statusText = document.getElementById('gaze-status-text');
+    const timeOptions = document.getElementById('gaze-time-options');
+
+    if (isGazeMode) {
+      document.body.classList.add('gaze-mode-on');
+      btn.classList.add('active');
+      statusText.textContent = 'ON';
+      timeOptions.classList.add('visible');
+      speak('視線入力をオンにしました');
+    } else {
+      document.body.classList.remove('gaze-mode-on');
+      btn.classList.remove('active');
+      statusText.textContent = 'OFF';
+      timeOptions.classList.remove('visible');
+      cancelGazeDwell();
+      speak('視線入力をオフにしました');
+    }
+  }
+
+  function setGazeDuration(ms) {
+    gazeDuration = ms;
+    document.querySelectorAll('.time-chip').forEach(chip => {
+      chip.classList.toggle('active', Number(chip.dataset.ms) === ms);
+    });
+  }
+
+  function setupGazeInput() {
+    const ring = document.getElementById('gaze-ring');
+
+    // カーソル位置にリングを追従
+    document.addEventListener('pointermove', (e) => {
+      if (!isGazeMode) {
+        ring.style.display = 'none';
+        return;
+      }
+      ring.style.left = e.clientX + 'px';
+      ring.style.top = e.clientY + 'px';
+    });
+
+    // イベント委譲で動的に生成されたパネルにも対応
+    document.addEventListener('pointerover', (e) => {
+      if (!isGazeMode) return;
+      const target = e.target.closest('.gaze-target');
+      if (!target || target.disabled) return;
+      if (activeGazeTarget === target) return;
+
+      startGazeDwell(target);
+    });
+
+    document.addEventListener('pointerout', (e) => {
+      if (!activeGazeTarget) return;
+      const related = e.relatedTarget ? e.relatedTarget.closest('.gaze-target') : null;
+      if (related !== activeGazeTarget) {
+        cancelGazeDwell();
+      }
+    });
+  }
+
+  function startGazeDwell(target) {
+    cancelGazeDwell();
+    activeGazeTarget = target;
+    gazeStartTime = performance.now();
+
+    // パネル下部にプログレスバーを追加
+    let bar = target.querySelector('.gaze-progress-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'gaze-progress-bar';
+      target.appendChild(bar);
+    }
+
+    const ring = document.getElementById('gaze-ring');
+    const ringFg = document.getElementById('gaze-ring-progress');
+    ring.style.display = 'flex';
+
+    function updateDwell(now) {
+      if (!isGazeMode || activeGazeTarget !== target) return;
+
+      // 画面切り替わり直後のクールダウン中はカウントを待機
+      if (now < screenChangeCooldownUntil) {
+        gazeStartTime = now;
+        bar.style.width = '0%';
+        ringFg.style.strokeDashoffset = RING_CIRCUMFERENCE;
+        gazeAnimFrame = requestAnimationFrame(updateDwell);
+        return;
+      }
+
+      const elapsed = now - gazeStartTime;
+      const progress = Math.min(elapsed / gazeDuration, 1);
+
+      bar.style.width = (progress * 100) + '%';
+      ringFg.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - progress);
+
+      if (progress >= 1) {
+        const clickedTarget = activeGazeTarget;
+        cancelGazeDwell();
+        clickedTarget.click();
+      } else {
+        gazeAnimFrame = requestAnimationFrame(updateDwell);
+      }
+    }
+
+    gazeAnimFrame = requestAnimationFrame(updateDwell);
+  }
+
+  function cancelGazeDwell() {
+    if (gazeAnimFrame) {
+      cancelAnimationFrame(gazeAnimFrame);
+      gazeAnimFrame = null;
+    }
+    if (activeGazeTarget) {
+      const bar = activeGazeTarget.querySelector('.gaze-progress-bar');
+      if (bar) bar.remove();
+      activeGazeTarget = null;
+    }
+    const ring = document.getElementById('gaze-ring');
+    const ringFg = document.getElementById('gaze-ring-progress');
+    if (ring) ring.style.display = 'none';
+    if (ringFg) ringFg.style.strokeDashoffset = RING_CIRCUMFERENCE;
+  }
+
+  /* ============================
+     画面遷移・アプリ基本ロジック
+     ============================ */
+  function switchMode(mode) {
+    clearTimeout(resetTimeout);
+    cancelGazeDwell();
+    currentMode = mode;
+
+    document.querySelectorAll('.mode-btn')
+      .forEach(b => b.classList.remove('active'));
+
+    if (mode === 'auto') {
+      document.querySelectorAll('.mode-btn')[0].classList.add('active');
+      showScreen('screen-auto');
+      document.getElementById('select-nav').style.display = 'none';
+    } else if (mode === 'auto-noday') {
+      document.querySelectorAll('.mode-btn')[1].classList.add('active');
+      showScreen('screen-auto-noday');
+      document.getElementById('select-nav').style.display = 'none';
+    } else {
+      document.querySelectorAll('.mode-btn')[2].classList.add('active');
+      currentSelectStep = 0;
+      showScreen(selectFlow[currentSelectStep]);
+      document.getElementById('select-nav').style.display = 'flex';
+      updateNavButtons();
+    }
+  }
+
+  function showScreen(id) {
+    cancelGazeDwell();
+    // 画面切り替え後0.8秒間は注視確定を待機させ、連続誤選択を防ぐ
+    screenChangeCooldownUntil = performance.now() + 800;
+
+    document.querySelectorAll('.screen')
+      .forEach(s => s.classList.remove('active'));
+
+    document.getElementById(id).classList.add('active');
+  }
+
+  function updateNavButtons() {
+    document.getElementById('btn-back').disabled =
+      (currentSelectStep === 0);
+
+    document.getElementById('btn-forward').disabled =
+      (currentSelectStep === selectFlow.length - 1);
+  }
+
+  function goSelectNav(direction) {
+    clearTimeout(resetTimeout);
+    currentSelectStep += direction;
+
+    if (currentSelectStep < 0) currentSelectStep = 0;
+    if (currentSelectStep >= selectFlow.length) currentSelectStep = selectFlow.length - 1;
+
+    showScreen(selectFlow[currentSelectStep]);
+    updateNavButtons();
+  }
+
+  function handleAutoTap() {
+    const tokyo = getTokyoDate();
+    const text = `きょうは、${tokyo.month}月、${tokyo.day}日、${tokyo.weekday}曜日です。`;
+    speak(text);
+    showScreen('select-weather');
+  }
+
+  function handleAutoNoDayTap() {
+    const tokyo = getTokyoDate();
+    const text = `きょうは、${tokyo.month}月、${tokyo.day}日です。`;
+    speak(text);
+    showScreen('select-weather');
+  }
+
+  function selectStep(step, val) {
+    clearTimeout(resetTimeout);
+
+    if (step === 'month') {
+      speak(val);
+      currentSelectStep = 1;
+    } else if (step === 'day') {
+      speak(val + "月");
+      currentSelectStep = 2;
+    } else if (step === 'week') {
+      speak(val + "日");
+      currentSelectStep = 3;
+    } else if (step === 'weather-transition') {
+      speak(val + "曜日です");
+      currentSelectStep = 4;
+    }
+
+    showScreen(selectFlow[currentSelectStep]);
+    updateNavButtons();
+  }
+
+  function handleWeatherTap(weatherText) {
+    speak(`天気は、${weatherText}です`);
+    clearTimeout(resetTimeout);
+
+    resetTimeout = setTimeout(() => {
+      if (currentMode === 'auto') {
+        showScreen('screen-auto');
+      } else if (currentMode === 'auto-noday') {
+        showScreen('screen-auto-noday');
+      } else if (currentMode === 'select' && currentSelectStep === 4) {
+        currentSelectStep = 0;
+        showScreen(selectFlow[currentSelectStep]);
+        updateNavButtons();
+      }
+    }, 3000);
+  }
+
+  function createPanels() {
+    const gMonth = document.getElementById('grid-month');
+    for (let i = 1; i <= 12; i++) {
+      const p = document.createElement('div');
+      p.className = 'panel gaze-target';
+      p.innerText = i + "月";
+      p.onclick = () => selectStep('day', i);
+      gMonth.appendChild(p);
+    }
+
+    const gDay = document.getElementById('grid-day');
+    for (let i = 1; i <= 31; i++) {
+      const p = document.createElement('div');
+      p.className = 'panel gaze-target';
+      p.innerText = i;
+      p.onclick = () => selectStep('week', i);
+      gDay.appendChild(p);
+    }
+
+    const gWeek = document.getElementById('grid-week');
+    const weeks = ["月", "火", "水", "木", "金", "土", "日"];
+    weeks.forEach(w => {
+      const p = document.createElement('div');
+      p.className = 'panel gaze-target';
+      p.innerText = w + "曜日";
+      p.onclick = () => selectStep('weather-transition', w);
+      gWeek.appendChild(p);
+    });
+
+    const gWeather = document.getElementById('grid-weather');
+    gWeather.innerHTML = '';
+
+    const todayJoke = jokeWeathers[Math.floor(Math.random() * jokeWeathers.length)];
+    const rouletteWeathers = [...regularWeathers, todayJoke];
+
+    regularWeathers.forEach(w => {
+      const p = document.createElement('div');
+      p.className = 'panel gaze-target';
+      p.style.flexDirection = 'column';
+      p.innerHTML =
+        `<div style="font-size: 8vh; line-height: 1.2;">${w.icon}</div>` +
+        `<div style="font-size: 3vh;">${w.text}</div>`;
+      p.onclick = () => handleWeatherTap(w.text);
+      gWeather.appendChild(p);
+    });
+
+    const pRandom = document.createElement('div');
+    pRandom.className = 'panel gaze-target';
+    pRandom.style.flexDirection = 'column';
+    pRandom.innerHTML =
+      `<div style="font-size: 8vh; line-height: 1.2;">❓</div>` +
+      `<div style="font-size: 3vh;">？？？</div>`;
+    pRandom.onclick = () => {
+      const randomChoice = rouletteWeathers[Math.floor(Math.random() * rouletteWeathers.length)];
+      handleWeatherTap(randomChoice.text);
+    };
+    gWeather.appendChild(pRandom);
+
+    const pJoke = document.createElement('div');
+    pJoke.className = 'panel gaze-target';
+    pJoke.style.flexDirection = 'column';
+    pJoke.innerHTML =
+      `<div style="font-size: 8vh; line-height: 1.2;">${todayJoke.icon}</div>` +
+      `<div style="font-size: 3vh;">${todayJoke.text}</div>`;
+    pJoke.onclick = () => handleWeatherTap(todayJoke.text);
+    gWeather.appendChild(pJoke);
+  }
+
+  initApp();
+</script>
+
+</body>
+</html>
