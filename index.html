@@ -81,8 +81,8 @@
       border-radius: 25px;
       padding: 4px;
       flex: 1;
-      min-width: 280px;
-      max-width: 500px;
+      min-width: 260px;
+      max-width: 480px;
     }
 
     .mode-btn {
@@ -143,8 +143,14 @@
       box-shadow: 0 2px 8px rgba(255, 107, 107, 0.4);
     }
 
+    .gaze-toggle-btn:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
     .gaze-sub-controls {
       display: none;
+      flex-wrap: wrap;
       align-items: center;
       gap: 4px;
     }
@@ -153,7 +159,7 @@
       display: flex;
     }
 
-    .time-chip, .calib-btn {
+    .time-chip, .calib-btn, .center-btn {
       border: 1px solid var(--gaze-color);
       background: white;
       color: #0077a3;
@@ -167,6 +173,12 @@
     .time-chip.active {
       background: #0077a3;
       color: white;
+    }
+
+    .center-btn {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #047857;
     }
 
     .calib-btn {
@@ -294,7 +306,7 @@
       z-index: 20;
     }
 
-    /* 視線位置ポインタ（カメラ算出座標に表示） */
+    /* 視線位置ポインタ */
     .gaze-pointer-container {
       position: fixed;
       width: 90px;
@@ -315,6 +327,11 @@
       background: rgba(0, 191, 255, 0.22);
       border: 3px solid rgba(0, 150, 255, 0.85);
       box-shadow: 0 0 14px rgba(0, 191, 255, 0.75);
+      transition: opacity 0.15s;
+    }
+
+    .gaze-pointer-container.blinking .gaze-dot-aura {
+      opacity: 0.45;
     }
 
     .gaze-dot-center {
@@ -355,7 +372,7 @@
       stroke-dashoffset: 213.6;
     }
 
-    /* カメラ確認用ミニプレビュー（右下） */
+    /* カメラ確認用ミニプレビュー（右下・当たり判定を透過） */
     .camera-preview-box {
       position: fixed;
       bottom: 12px;
@@ -368,6 +385,8 @@
       background: #111;
       z-index: 500;
       display: none;
+      pointer-events: none;
+      opacity: 0.9;
       box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
 
@@ -390,11 +409,11 @@
       padding: 2px;
     }
 
-    /* キャリブレーション（位置合わせ）オーバーレイ */
+    /* キャリブレーションオーバーレイ */
     .calib-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 255, 255, 0.95);
       z-index: 2000;
       display: none;
       flex-direction: column;
@@ -406,34 +425,77 @@
       display: flex;
     }
 
-    .calib-guide-text {
-      font-size: 24px;
-      font-weight: bold;
-      color: #005f87;
+    .calib-guide-box {
       background: #e0f7fa;
       padding: 12px 28px;
       border-radius: 30px;
       border: 3px solid var(--gaze-color);
       text-align: center;
       pointer-events: none;
+      margin-bottom: 180px;
+    }
+
+    .calib-guide-text {
+      font-size: 22px;
+      font-weight: bold;
+      color: #005f87;
+    }
+
+    .calib-guide-sub {
+      font-size: 14px;
+      color: #0369a1;
+      margin-top: 4px;
+    }
+
+    .calib-target-wrap {
+      position: fixed;
+      width: 96px;
+      height: 96px;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: left 0.35s ease, top 0.35s ease;
     }
 
     .calib-target {
-      position: fixed;
-      width: 74px;
-      height: 74px;
+      width: 68px;
+      height: 68px;
       border-radius: 50%;
       background: #ff3b30;
-      border: 5px solid #fff;
-      box-shadow: 0 0 0 5px #ff3b30, 0 6px 15px rgba(0,0,0,0.3);
-      transform: translate(-50%, -50%);
+      border: 4px solid #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
       display: flex;
       align-items: center;
       justify-content: center;
       color: white;
       font-weight: bold;
-      font-size: 20px;
-      transition: left 0.4s ease, top 0.4s ease;
+      font-size: 17px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .calib-target-ring {
+      position: absolute;
+      width: 92px;
+      height: 92px;
+      transform: rotate(-90deg);
+      z-index: 1;
+    }
+
+    .calib-ring-bg {
+      fill: none;
+      stroke: #ffd1d1;
+      stroke-width: 8;
+    }
+
+    .calib-ring-fg {
+      fill: none;
+      stroke: #ff3b30;
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 251.3;
+      stroke-dashoffset: 251.3;
     }
 
     .calib-skip-btn {
@@ -516,11 +578,20 @@
   <div id="camera-status-badge" class="camera-status-badge">カメラ準備中...</div>
 </div>
 
-<!-- 5点キャリブレーション画面 -->
+<!-- キャリブレーション画面（5点 / 1点中央補正 共用） -->
 <div id="calib-overlay" class="calib-overlay">
-  <div class="calib-guide-text" id="calib-instruction">赤い丸（●）をじっと見てください</div>
-  <div id="calib-target" class="calib-target">👀</div>
-  <button class="calib-skip-btn" onclick="finishCalibration(true)">標準設定でスキップ</button>
+  <div class="calib-guide-box">
+    <div class="calib-guide-text" id="calib-instruction">赤い丸を見てください</div>
+    <div class="calib-guide-sub" id="calib-sub-text">顔ごと自然に向けて大丈夫です</div>
+  </div>
+  <div id="calib-target-wrap" class="calib-target-wrap">
+    <svg class="calib-target-ring" viewBox="0 0 88 88">
+      <circle class="calib-ring-bg" cx="44" cy="44" r="40"></circle>
+      <circle id="calib-ring-progress" class="calib-ring-fg" cx="44" cy="44" r="40"></circle>
+    </svg>
+    <div id="calib-target" class="calib-target">👀</div>
+  </div>
+  <button class="calib-skip-btn" onclick="cancelOrSkipCalibration()">スキップ</button>
 </div>
 
 <div class="decorations">
@@ -538,7 +609,7 @@
     <button class="mode-btn" id="btn-select" data-mode="select" onclick="switchMode('select')">セレクト</button>
   </div>
 
-  <!-- 視線入力切り替え（初期は機能OFFなので「ONにする」ボタンとして表示） -->
+  <!-- 視線入力切り替え（初期は機能OFFなので「ON」表記） -->
   <div class="gaze-controls">
     <button id="btn-gaze-toggle" class="gaze-toggle-btn" onclick="toggleGazeMode()">
       📷 視線入力 <span id="gaze-action-label">ON</span>
@@ -548,7 +619,8 @@
       <button class="time-chip active" data-ms="1500" onclick="setGazeDuration(1500)">1.5秒</button>
       <button class="time-chip" data-ms="2000" onclick="setGazeDuration(2000)">2.0秒</button>
       <button class="time-chip" data-ms="3000" onclick="setGazeDuration(3000)">3.0秒</button>
-      <button class="calib-btn" onclick="startCalibration()">🎯 位置合わせ</button>
+      <button class="center-btn" onclick="startCalibration('center')">🔄 中央補正</button>
+      <button class="calib-btn" onclick="startCalibration('full')">🎯 位置合わせ</button>
     </div>
   </div>
 </header>
@@ -596,7 +668,7 @@
   <button class="nav-btn gaze-target" id="btn-forward" onclick="goSelectNav(1)">進む ▶</button>
 </footer>
 
-<!-- MediaPipe Vision (ブラウザ内視線・顔ランドマーク検出) -->
+<!-- MediaPipe Vision -->
 <script type="module">
   import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
   window.MediaPipeVision = { FaceLandmarker, FilesetResolver };
@@ -617,33 +689,49 @@
   let gazeDuration = 1500;
   let activeGazeTarget = null;
   let gazeStartTime = 0;
-  let lastOnTargetTime = 0; // 一瞬視線が外れても維持するための猶予タイムスタンプ
+  let lastOnTargetTime = 0;
   let screenChangeCooldownUntil = 0;
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 34; // 213.6
-  const OFF_TARGET_GRACE_MS = 350; // 枠から一瞬外れても0.35秒はゲージを保持して緩く判定
 
-  // 平滑化（スムージング）用の現在座標（強いローパスフィルタでゆったり動かす）
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 34;       // 213.6
+  const CALIB_RING_CIRCUMFERENCE = 2 * Math.PI * 40; // 251.3
+  const OFF_TARGET_GRACE_MS = 400;                   // 枠外猶予（ms）
+  const CALIB_WARMUP_MS = 450;                       // 視線移動待ち（ms）
+  const CALIB_SAMPLES_REQUIRED = 32;                 // 1点あたりの有効フレーム数
+
+  // 適応スムージング用座標
   let smoothX = window.innerWidth / 2;
   let smoothY = window.innerHeight * 0.55;
 
-  // キャリブレーション範囲（緩めのデフォルトレンジ）
-  let calibBounds = {
-    minX: -0.15,
-    maxX: 0.15,
-    minY: -0.12,
-    maxY: 0.12
-  };
+  // 事前値付きリッジ回帰モデル
+  // X特徴量: [1, hx + ex, hx - ex, hy + ey]
+  // Y特徴量: [1, hy + ey, hy - ey, hx + ex]
+  const PRIOR_X = [0.50, 0.55, 0.0, 0.0];
+  const PRIOR_Y = [0.55, 0.55, 0.0, 0.0];
+  const LAMBDA_X = [0.001, 0.15, 1.5, 2.0];
+  const LAMBDA_Y = [0.001, 0.15, 1.5, 2.0];
+  let modelX = [...PRIOR_X];
+  let modelY = [...PRIOR_Y];
+
+  // キャリブレーション管理
   let isCalibrating = false;
-  let calibPoints = [
-    { name: "まんなか", x: 0.50, y: 0.55 },
-    { name: "ひだりうえ", x: 0.18, y: 0.28 },
-    { name: "みぎうえ", x: 0.82, y: 0.28 },
-    { name: "ひだりした", x: 0.18, y: 0.82 },
-    { name: "みぎした", x: 0.82, y: 0.82 }
-  ];
+  let calibMode = 'full'; // 'full' | 'center'
+  let activeCalibPoints = [];
   let calibStepIndex = 0;
+  let calibTargetShownAt = 0;
   let calibSamples = [];
   let calibCollected = [];
+
+  const FULL_CALIB_POINTS = [
+    { name: "まんなか", x: 0.50, y: 0.55 },
+    { name: "ひだりうえ", x: 0.16, y: 0.26 },
+    { name: "みぎうえ", x: 0.84, y: 0.26 },
+    { name: "ひだりした", x: 0.16, y: 0.84 },
+    { name: "みぎした", x: 0.84, y: 0.84 }
+  ];
+
+  const CENTER_CALIB_POINTS = [
+    { name: "まんなか", x: 0.50, y: 0.55 }
+  ];
 
   const regularWeathers = [
     { text: "晴れ", icon: "☀️" },
@@ -740,13 +828,36 @@
   }
 
   /* ==========================================
-     Webカメラ＆MediaPipe視線トラッキング制御
+     Webカメラ＆MediaPipe初期化（GPU→CPU自動フォールバック）
      ========================================== */
   async function toggleGazeMode() {
     if (!isGazeMode) {
       await enableCameraGaze();
     } else {
       disableCameraGaze();
+    }
+  }
+
+  async function createLandmarkerWithFallback(FaceLandmarker, filesetResolver) {
+    const baseModel = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+    const commonOptions = {
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+      runningMode: "VIDEO",
+      numFaces: 1
+    };
+
+    try {
+      return await FaceLandmarker.createFromOptions(filesetResolver, {
+        ...commonOptions,
+        baseOptions: { modelAssetPath: baseModel, delegate: "GPU" }
+      });
+    } catch (gpuErr) {
+      console.warn("GPU初期化に失敗したためCPUモードで起動します:", gpuErr);
+      return await FaceLandmarker.createFromOptions(filesetResolver, {
+        ...commonOptions,
+        baseOptions: { modelAssetPath: baseModel, delegate: "CPU" }
+      });
     }
   }
 
@@ -770,10 +881,11 @@
       await videoEl.play();
       previewBox.style.display = 'block';
       statusBadge.textContent = 'AI読込中...';
+      statusBadge.style.background = 'rgba(0, 0, 0, 0.7)';
 
       if (!faceLandmarker) {
         let waitCount = 0;
-        while (!window.MediaPipeVision && waitCount < 50) {
+        while (!window.MediaPipeVision && waitCount < 60) {
           await new Promise(r => setTimeout(r, 100));
           waitCount++;
         }
@@ -785,28 +897,19 @@
         const filesetResolver = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
         );
-        faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
-          baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-            delegate: "GPU"
-          },
-          outputFaceBlendshapes: false,
-          runningMode: "VIDEO",
-          numFaces: 1
-        });
+        faceLandmarker = await createLandmarkerWithFallback(FaceLandmarker, filesetResolver);
       }
 
       isGazeMode = true;
       btn.disabled = false;
       btn.classList.add('active');
-      // 機能ON中は「OFFにする」という意味で「OFF」と表記
       actionLabel.textContent = 'OFF';
       document.getElementById('gaze-sub-controls').classList.add('visible');
       document.getElementById('gaze-pointer').style.display = 'flex';
       statusBadge.textContent = '視線検出中';
 
       startTrackingLoop();
-      startCalibration();
+      startCalibration('full');
 
     } catch (err) {
       console.error(err);
@@ -837,7 +940,6 @@
 
     const btn = document.getElementById('btn-gaze-toggle');
     btn.classList.remove('active');
-    // 機能OFFに戻ったので「ONにする」という意味で「ON」と表記
     document.getElementById('gaze-action-label').textContent = 'ON';
     document.getElementById('gaze-sub-controls').classList.remove('visible');
     document.getElementById('gaze-pointer').style.display = 'none';
@@ -854,51 +956,164 @@
   }
 
   /* ==========================================
-     黒目（虹彩）＋顔の向きから画面座標を計算（緩め・安定重視）
+     3D変換行列 + Blendshapes による特徴量抽出
      ========================================== */
-  function computeRawGazeVector(landmarks) {
-    const leftIris = landmarks[468];
-    const rightIris = landmarks[473];
-    const noseTip = landmarks[1];
-    const leftCheek = landmarks[234];
-    const rightCheek = landmarks[454];
-    const forehead = landmarks[10];
-    const chin = landmarks[152];
+  function extractGazeFeatures(results) {
+    const matrices = results.facialTransformationMatrixes;
+    const blendshapes = results.faceBlendshapes;
+    if (!matrices || matrices.length === 0 || !blendshapes || blendshapes.length === 0) {
+      return null;
+    }
 
-    if (!leftIris || !rightIris) return null;
+    // Blendshapeスコアを辞書化
+    const scores = {};
+    for (const cat of blendshapes[0].categories) {
+      scores[cat.categoryName] = cat.score;
+    }
+    const s = (name) => scores[name] || 0;
 
-    const lInner = landmarks[133], lOuter = landmarks[33];
-    const rInner = landmarks[362], rOuter = landmarks[263];
+    // 瞬き判定
+    const blinkL = s('eyeBlinkLeft');
+    const blinkR = s('eyeBlinkRight');
+    const isBlinking = blinkL > 0.42 || blinkR > 0.42 || (blinkL + blinkR) * 0.5 > 0.35;
 
-    const lEyeWidth = Math.hypot(lOuter.x - lInner.x, lOuter.y - lInner.y) || 0.01;
-    const rEyeWidth = Math.hypot(rOuter.x - rInner.x, rOuter.y - rInner.y) || 0.01;
+    // 4x4 列優先変換行列（MediaPipe右手系: cm単位）
+    const m = matrices[0].data;
+    const tx = m[12];
+    const ty = m[13];
+    const tz = m[14];
+    const distZ = Math.max(15, Math.min(150, Math.abs(tz) || 50));
 
-    const lCenterX = (lInner.x + lOuter.x) / 2;
-    const rCenterX = (rInner.x + rOuter.x) / 2;
-    const lCenterY = (landmarks[159].y + landmarks[145].y) / 2;
-    const rCenterY = (landmarks[386].y + landmarks[374].y) / 2;
+    // 鏡映し画面方向座標（右=+X、下=+Y）での頭の位置（cm）
+    const camX = -tx;
+    const camY = -ty;
 
-    const irisRelX = -(((leftIris.x - lCenterX) / lEyeWidth) + ((rightIris.x - rCenterX) / rEyeWidth)) / 2;
-    const irisRelY = (((leftIris.y - lCenterY) / lEyeWidth) + ((rightIris.y - rCenterY) / rEyeWidth)) / 2;
+    // 顔の正面方向レイとZ=0（カメラ・画面）平面との交点（cm）
+    const mz = Math.max(0.25, m[10]);
+    const tanYaw = Math.max(-1.2, Math.min(1.2, -m[8] / mz));
+    const tanPitch = Math.max(-1.0, Math.min(1.0, -m[9] / mz));
+    const headHitX = camX + distZ * tanYaw;
+    const headHitY = camY + distZ * tanPitch;
 
-    const faceCenterX = (leftCheek.x + rightCheek.x) / 2;
-    const faceCenterY = (forehead.y + chin.y) / 2;
-    const faceWidth = Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y) || 0.1;
-    const faceHeight = Math.hypot(chin.y - forehead.y, chin.x - forehead.x) || 0.1;
+    // 顔座標系での眼球の向き（右=+X、下=+Y）
+    const eyeRight = ((s('eyeLookOutRight') + s('eyeLookInLeft')) -
+                      (s('eyeLookInRight') + s('eyeLookOutLeft'))) * 0.5;
+    const eyeDown = ((s('eyeLookDownLeft') + s('eyeLookDownRight')) -
+                     (s('eyeLookUpLeft') + s('eyeLookUpRight'))) * 0.5;
 
-    const headYaw = -(noseTip.x - faceCenterX) / faceWidth;
-    const headPitch = (noseTip.y - faceCenterY) / faceHeight;
+    // 回転行列を使って首の傾き（Roll）を画面水平座標へ補正
+    const rotEyeX = eyeRight * m[0] + eyeDown * m[4];
+    const rotEyeY = eyeRight * m[1] + eyeDown * m[5];
 
-    // 顔の向き(55%) + 虹彩(45%) にして微細な目の震えによるブレを抑制
-    const rx = irisRelX * 0.45 + headYaw * 0.55;
-    const ry = irisRelY * 0.45 + headPitch * 0.55;
+    // 眼球回転分の画面平面オフセット（cm相当）
+    const eyeHitX = distZ * (rotEyeX * 0.58);
+    const eyeHitY = distZ * (rotEyeY * 0.48);
 
-    return { rx, ry };
+    return {
+      isBlinking,
+      hx: headHitX / 20,
+      ex: eyeHitX / 20,
+      hy: headHitY / 15,
+      ey: eyeHitY / 15
+    };
   }
 
+  function buildFeatureVectors(feat) {
+    const sumX = feat.hx + feat.ex;
+    const diffX = feat.hx - feat.ex;
+    const sumY = feat.hy + feat.ey;
+    const diffY = feat.hy - feat.ey;
+    return {
+      fx: [1, sumX, diffX, sumY],
+      fy: [1, sumY, diffY, sumX]
+    };
+  }
+
+  function dot(a, b) {
+    let v = 0;
+    for (let i = 0; i < a.length; i++) v += a[i] * b[i];
+    return v;
+  }
+
+  function predictNormalizedGaze(feat) {
+    const { fx, fy } = buildFeatureVectors(feat);
+    return {
+      normX: dot(modelX, fx),
+      normY: dot(modelY, fy)
+    };
+  }
+
+  /* ==========================================
+     事前値付きリッジ回帰（4×4 ピボット選択付きガウス消去）
+     ========================================== */
+  function solveLinearSystem(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => [...row, b[i]]);
+
+    for (let col = 0; col < n; col++) {
+      let maxRow = col;
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+      }
+      if (Math.abs(M[maxRow][col]) < 1e-9) return null;
+      [M[col], M[maxRow]] = [M[maxRow], M[col]];
+
+      const pivot = M[col][col];
+      for (let c = col; c <= n; c++) M[col][c] /= pivot;
+
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const factor = M[r][col];
+        for (let c = col; c <= n; c++) M[r][c] -= factor * M[col][c];
+      }
+    }
+    return M.map(row => row[n]);
+  }
+
+  function fitRidgeWithPrior(X, y, w0, lambdas) {
+    const d = w0.length;
+    const XtX = Array.from({ length: d }, () => Array(d).fill(0));
+    const Xtr = Array(d).fill(0);
+
+    for (let i = 0; i < X.length; i++) {
+      const xi = X[i];
+      const residual = y[i] - dot(xi, w0);
+      for (let r = 0; r < d; r++) {
+        Xtr[r] += xi[r] * residual;
+        for (let c = 0; c < d; c++) {
+          XtX[r][c] += xi[r] * xi[c];
+        }
+      }
+    }
+
+    for (let j = 0; j < d; j++) {
+      XtX[j][j] += lambdas[j];
+    }
+
+    const delta = solveLinearSystem(XtX, Xtr);
+    if (!delta) return [...w0];
+
+    const w = w0.map((v, j) => v + delta[j]);
+    // 異常計測による反転や感度暴走を防止
+    w[1] = Math.max(0.18, Math.min(1.8, w[1]));
+    return w;
+  }
+
+  function median(arr) {
+    const sorted = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0
+      ? (sorted[mid - 1] + sorted[mid]) * 0.5
+      : sorted[mid];
+  }
+
+  /* ==========================================
+     トラッキングメインループ
+     ========================================== */
   function startTrackingLoop() {
     const videoEl = document.getElementById('gaze-video');
     const badge = document.getElementById('camera-status-badge');
+    const pointer = document.getElementById('gaze-pointer');
     let lastVideoTime = -1;
 
     function loop(now) {
@@ -907,22 +1122,33 @@
       if (videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
         lastVideoTime = videoEl.currentTime;
         const results = faceLandmarker.detectForVideo(videoEl, now);
+        const feat = extractGazeFeatures(results);
 
-        if (results.faceLandmarks && results.faceLandmarks.length > 0) {
-          const raw = computeRawGazeVector(results.faceLandmarks[0]);
-          if (raw) {
-            badge.textContent = '👀 視線検出OK';
-            badge.style.background = 'rgba(0, 128, 0, 0.75)';
+        if (feat) {
+          if (feat.isBlinking) {
+            badge.textContent = '😌 まばたき中';
+            badge.style.background = 'rgba(100, 116, 139, 0.8)';
+            pointer.classList.add('blinking');
+            // 瞬き中は直前座標を保持し、注視中のカウントも維持
+            if (!isCalibrating && activeGazeTarget) {
+              lastOnTargetTime = now;
+              advanceDwell(now);
+            }
+          } else {
+            badge.textContent = '👀 3D視線OK';
+            badge.style.background = 'rgba(0, 128, 0, 0.78)';
+            pointer.classList.remove('blinking');
 
             if (isCalibrating) {
-              processCalibrationStep(now, raw);
+              processCalibrationSample(now, feat);
             } else {
-              updateGazeCursorAndDwell(now, raw);
+              updateGazeCursorAndDwell(now, feat);
             }
           }
         } else {
           badge.textContent = '⚠️ 顔が映っていません';
-          badge.style.background = 'rgba(200, 0, 0, 0.75)';
+          badge.style.background = 'rgba(200, 0, 0, 0.78)';
+          pointer.classList.remove('blinking');
         }
       }
 
@@ -933,87 +1159,109 @@
   }
 
   /* ==========================================
-     5点キャリブレーション処理
+     キャリブレーション処理（5点 / 1点中央補正）
      ========================================== */
-  function startCalibration() {
+  function startCalibration(mode = 'full') {
     if (!isGazeMode) return;
     cancelGazeDwell();
     isCalibrating = true;
+    calibMode = mode;
+    activeCalibPoints = mode === 'center' ? CENTER_CALIB_POINTS : FULL_CALIB_POINTS;
     calibStepIndex = 0;
     calibSamples = [];
     calibCollected = [];
 
-    const overlay = document.getElementById('calib-overlay');
-    overlay.classList.add('active');
+    document.getElementById('calib-sub-text').textContent =
+      mode === 'center'
+        ? 'いつもの姿勢で真ん中を見てください（約1秒）'
+        : '顔を固定せず、顔ごと自然に向けて大丈夫です';
+
+    document.getElementById('calib-overlay').classList.add('active');
     moveCalibTarget();
-    speak('赤い丸をじっと見てください');
+    speak(mode === 'center' ? '真ん中の赤い丸を見てください' : '赤い丸を見てください');
   }
 
   function moveCalibTarget() {
-    const pt = calibPoints[calibStepIndex];
+    const pt = activeCalibPoints[calibStepIndex];
+    const wrap = document.getElementById('calib-target-wrap');
     const targetEl = document.getElementById('calib-target');
     const guideEl = document.getElementById('calib-instruction');
-    targetEl.style.left = (pt.x * 100) + '%';
-    targetEl.style.top = (pt.y * 100) + '%';
-    targetEl.textContent = `${calibStepIndex + 1}/5`;
-    guideEl.textContent = `【${calibStepIndex + 1}/5】「${pt.name}」の赤い丸をじっと見てね`;
+    const ringFg = document.getElementById('calib-ring-progress');
+
+    wrap.style.left = (pt.x * 100) + '%';
+    wrap.style.top = (pt.y * 100) + '%';
+    targetEl.textContent = `${calibStepIndex + 1}/${activeCalibPoints.length}`;
+    ringFg.style.strokeDashoffset = CALIB_RING_CIRCUMFERENCE;
+    guideEl.textContent = `【${calibStepIndex + 1}/${activeCalibPoints.length}】「${pt.name}」の赤い丸を見てね`;
+
+    calibTargetShownAt = performance.now();
+    calibSamples = [];
   }
 
-  function processCalibrationStep(now, raw) {
-    calibSamples.push(raw);
-    if (calibSamples.length >= 40) {
-      const sortedX = calibSamples.map(s => s.rx).sort((a, b) => a - b);
-      const sortedY = calibSamples.map(s => s.ry).sort((a, b) => a - b);
-      const mid = Math.floor(sortedX.length / 2);
-      const avgX = (sortedX[mid - 1] + sortedX[mid] + sortedX[mid + 1]) / 3;
-      const avgY = (sortedY[mid - 1] + sortedY[mid] + sortedY[mid + 1]) / 3;
+  function processCalibrationSample(now, feat) {
+    // 視線が新しい点へ移りきるまで待機
+    if (now - calibTargetShownAt < CALIB_WARMUP_MS) return;
 
-      calibCollected.push({
-        screenX: calibPoints[calibStepIndex].x,
-        screenY: calibPoints[calibStepIndex].y,
-        rx: avgX,
-        ry: avgY
-      });
+    calibSamples.push(feat);
+    const ratio = Math.min(calibSamples.length / CALIB_SAMPLES_REQUIRED, 1);
+    document.getElementById('calib-ring-progress').style.strokeDashoffset =
+      CALIB_RING_CIRCUMFERENCE * (1 - ratio);
 
-      calibSamples = [];
+    if (calibSamples.length >= CALIB_SAMPLES_REQUIRED) {
+      const repFeat = {
+        hx: median(calibSamples.map(f => f.hx)),
+        ex: median(calibSamples.map(f => f.ex)),
+        hy: median(calibSamples.map(f => f.hy)),
+        ey: median(calibSamples.map(f => f.ey))
+      };
+      const pt = activeCalibPoints[calibStepIndex];
+      calibCollected.push({ screenX: pt.x, screenY: pt.y, feat: repFeat });
+
       calibStepIndex++;
-
-      if (calibStepIndex < calibPoints.length) {
+      if (calibStepIndex < activeCalibPoints.length) {
         moveCalibTarget();
       } else {
-        finishCalibration(false);
+        applyCalibration();
       }
     }
   }
 
-  function finishCalibration(skipped) {
+  function applyCalibration() {
     isCalibrating = false;
     document.getElementById('calib-overlay').classList.remove('active');
 
-    if (!skipped && calibCollected.length >= 5) {
-      const leftRx = (calibCollected[1].rx + calibCollected[3].rx) / 2;
-      const rightRx = (calibCollected[2].rx + calibCollected[4].rx) / 2;
-      const topRy = (calibCollected[1].ry + calibCollected[2].ry) / 2;
-      const bottomRy = (calibCollected[3].ry + calibCollected[4].ry) / 2;
+    if (calibMode === 'center' && calibCollected.length >= 1) {
+      const item = calibCollected[0];
+      const pred = predictNormalizedGaze(item.feat);
+      modelX[0] += (item.screenX - pred.normX);
+      modelY[0] += (item.screenY - pred.normY);
+    } else if (calibMode === 'full' && calibCollected.length >= 5) {
+      const Xmat = calibCollected.map(c => buildFeatureVectors(c.feat).fx);
+      const Ymat = calibCollected.map(c => buildFeatureVectors(c.feat).fy);
+      const txVec = calibCollected.map(c => c.screenX);
+      const tyVec = calibCollected.map(c => c.screenY);
 
-      const spanX = (rightRx - leftRx) || 0.16;
-      const spanY = (bottomRy - topRy) || 0.12;
-      // 緩い反応になるよう、端の余裕を大きめに確保
-      calibBounds.minX = leftRx - spanX * 0.25;
-      calibBounds.maxX = rightRx + spanX * 0.25;
-      calibBounds.minY = topRy - spanY * 0.30;
-      calibBounds.maxY = bottomRy + spanY * 0.30;
+      modelX = fitRidgeWithPrior(Xmat, txVec, PRIOR_X, LAMBDA_X);
+      modelY = fitRidgeWithPrior(Ymat, tyVec, PRIOR_Y, LAMBDA_Y);
     }
 
+    smoothX = window.innerWidth * 0.5;
+    smoothY = window.innerHeight * 0.55;
+    screenChangeCooldownUntil = performance.now() + 900;
+    speak('準備ができました');
+  }
+
+  function cancelOrSkipCalibration() {
+    isCalibrating = false;
+    document.getElementById('calib-overlay').classList.remove('active');
     screenChangeCooldownUntil = performance.now() + 900;
     speak('準備ができました');
   }
 
   /* ==========================================
-     広い当たり判定でターゲットを探すヘルパー
+     当たり判定＆ポインタ追従（適応スムージング）
      ========================================== */
   function findRelaxedGazeTarget(x, y) {
-    // まず中心点、次に周囲8方向（半径32px）をチェックして枠ギリギリでも拾う
     const offsets = [
       [0, 0],
       [-28, 0], [28, 0], [0, -28], [0, 28],
@@ -1023,40 +1271,33 @@
       const el = document.elementFromPoint(x + dx, y + dy);
       if (el) {
         const target = el.closest('.gaze-target');
-        if (target && !target.disabled) {
-          return target;
-        }
+        if (target && !target.disabled) return target;
       }
     }
     return null;
   }
 
-  /* ==========================================
-     視線ポインタ更新＆要素の注視判定（緩やかモード）
-     ========================================== */
-  function updateGazeCursorAndDwell(now, raw) {
-    let normX = (raw.rx - calibBounds.minX) / (calibBounds.maxX - calibBounds.minX);
-    let normY = (raw.ry - calibBounds.minY) / (calibBounds.maxY - calibBounds.minY);
+  function updateGazeCursorAndDwell(now, feat) {
+    const pred = predictNormalizedGaze(feat);
+    const normX = Math.max(0.03, Math.min(0.97, pred.normX));
+    const normY = Math.max(0.02, Math.min(0.97, pred.normY));
 
-    normX = Math.max(0.03, Math.min(0.97, normX));
-    normY = Math.max(0.02, Math.min(0.97, normY));
-
-    // 上部ヘッダー領域には視線ポインタが絶対に入らないよう下限Y座標を設定
+    // 上部ヘッダー領域には視線ポインタを入れない
     const headerEl = document.getElementById('app-header');
     const minAllowedY = (headerEl ? headerEl.getBoundingClientRect().bottom : 70) + 18;
 
     const targetX = normX * window.innerWidth;
-    const rawTargetY = normY * window.innerHeight;
-    const targetY = Math.max(minAllowedY, rawTargetY);
+    const targetY = Math.max(minAllowedY, normY * window.innerHeight);
 
-    // 不感帯（デッドゾーン）：小さな目の揺れ（18px未満）は無視してピタッと止める
+    // 距離に応じた適応スムージング（静止時はピタッと止め、大きく動かした時は追従）
     const dist = Math.hypot(targetX - smoothX, targetY - smoothY);
-    if (dist > 18) {
-      // 強いスムージング（0.88 : 0.12）でゆっくり滑らかに追従
-      smoothX = smoothX * 0.88 + targetX * 0.12;
-      smoothY = smoothY * 0.88 + targetY * 0.12;
+    if (dist > 20) {
+      const alpha = Math.min(0.28, 0.08 + (dist - 20) / 700);
+      smoothX = smoothX + (targetX - smoothX) * alpha;
+      smoothY = smoothY + (targetY - smoothY) * alpha;
     }
-    smoothY = Math.max(minAllowedY, smoothY);
+    smoothX = Math.max(16, Math.min(window.innerWidth - 16, smoothX));
+    smoothY = Math.max(minAllowedY, Math.min(window.innerHeight - 16, smoothY));
 
     const pointer = document.getElementById('gaze-pointer');
     pointer.style.display = 'flex';
@@ -1065,7 +1306,6 @@
 
     const gazeTarget = findRelaxedGazeTarget(smoothX, smoothY);
 
-    // どこにも当たっていない場合でも、猶予時間（350ms）以内なら現在のターゲットを保持
     if (!gazeTarget) {
       if (activeGazeTarget && (now - lastOnTargetTime < OFF_TARGET_GRACE_MS)) {
         return;
@@ -1076,7 +1316,6 @@
 
     lastOnTargetTime = now;
 
-    // 別のパネルに視線が移った場合
     if (activeGazeTarget !== gazeTarget) {
       cancelGazeDwell();
       activeGazeTarget = gazeTarget;
@@ -1093,13 +1332,17 @@
       pointer.classList.add('dwelling');
     }
 
-    // 画面切り替え直後のクールダウン中
+    advanceDwell(now);
+  }
+
+  function advanceDwell(now) {
+    if (!activeGazeTarget) return;
+
     if (now < screenChangeCooldownUntil) {
       gazeStartTime = now;
       return;
     }
 
-    // 注視時間の進行計算
     const elapsed = now - gazeStartTime;
     const progress = Math.min(elapsed / gazeDuration, 1);
 
