@@ -310,30 +310,63 @@
       z-index: 20;
     }
 
-    .gaze-ring-overlay {
+    /* 視線位置ポインタ＆注視リング（画面全体追従） */
+    .gaze-pointer-container {
       position: fixed;
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
+      width: 80px;
+      height: 80px;
       pointer-events: none;
       z-index: 9999;
       transform: translate(-50%, -50%);
       display: none;
       align-items: center;
       justify-content: center;
-      background: rgba(255, 255, 255, 0.85);
-      box-shadow: 0 0 12px rgba(0, 191, 255, 0.6);
     }
 
-    .gaze-ring-overlay svg {
-      width: 68px;
-      height: 68px;
+    /* どこを見ているかを示す常時表示ポインタ */
+    .gaze-dot-aura {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(0, 191, 255, 0.25);
+      border: 3px solid rgba(0, 150, 255, 0.85);
+      box-shadow: 0 0 12px rgba(0, 191, 255, 0.7);
+      animation: gazePulse 1.5s infinite ease-in-out;
+    }
+
+    .gaze-dot-center {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff3b30;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+    }
+
+    @keyframes gazePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
+
+    /* 注視中のカウントダウンリング */
+    .gaze-ring-svg {
+      position: absolute;
+      width: 76px;
+      height: 76px;
       transform: rotate(-90deg);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .gaze-pointer-container.dwelling .gaze-ring-svg {
+      opacity: 1;
     }
 
     .gaze-ring-bg {
       fill: none;
-      stroke: #e0f2fe;
+      stroke: rgba(255, 255, 255, 0.75);
       stroke-width: 7;
     }
 
@@ -342,8 +375,8 @@
       stroke: var(--gaze-color);
       stroke-width: 7;
       stroke-linecap: round;
-      stroke-dasharray: 175.9;
-      stroke-dashoffset: 175.9;
+      stroke-dasharray: 188.5;
+      stroke-dashoffset: 188.5;
     }
 
     /* 質問テキスト（吹き出し風） */
@@ -402,12 +435,14 @@
 
 <body>
 
-<!-- 視線注視インジケーター（カーソル追従リング） -->
-<div id="gaze-ring" class="gaze-ring-overlay">
-  <svg viewBox="0 0 64 64">
-    <circle class="gaze-ring-bg" cx="32" cy="32" r="28"></circle>
-    <circle id="gaze-ring-progress" class="gaze-ring-fg" cx="32" cy="32" r="28"></circle>
+<!-- 視線位置ポインタ＆注視カウントリング -->
+<div id="gaze-pointer" class="gaze-pointer-container">
+  <div class="gaze-dot-aura"></div>
+  <svg class="gaze-ring-svg" viewBox="0 0 68 68">
+    <circle class="gaze-ring-bg" cx="34" cy="34" r="30"></circle>
+    <circle id="gaze-ring-progress" class="gaze-ring-fg" cx="34" cy="34" r="30"></circle>
   </svg>
+  <div class="gaze-dot-center"></div>
 </div>
 
 <div class="decorations">
@@ -424,7 +459,7 @@
     <button class="mode-btn gaze-target" id="btn-select" data-mode="select" onclick="switchMode('select')">セレクト</button>
   </div>
 
-  <!-- 視線入力切り替え＆時間設定 -->
+  <!-- 視線入力切り替え＆時間設定（デフォルトOFF） -->
   <div class="gaze-controls">
     <button id="btn-gaze-toggle" class="gaze-toggle-btn" onclick="toggleGazeMode()">
       👁️ 視線入力: <span id="gaze-status-text">OFF</span>
@@ -488,14 +523,14 @@
   let currentSelectStep = 0;
   let resetTimeout;
 
-  // 視線入力（注視クリック）用変数
+  // 視線入力（注視クリック）用変数（デフォルトOFF）
   let isGazeMode = false;
   let gazeDuration = 1500; // デフォルト1.5秒
   let activeGazeTarget = null;
   let gazeStartTime = 0;
   let gazeAnimFrame = null;
   let screenChangeCooldownUntil = 0; // 画面遷移直後の誤爆防止タイマー
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // 175.9
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 30; // 188.5
 
   const regularWeathers = [
     { text: "晴れ", icon: "☀️" },
@@ -611,25 +646,28 @@
   }
 
   /* ============================
-     視線入力（注視選択）制御
+     視線入力（注視選択＆ポインタ）制御
      ============================ */
   function toggleGazeMode() {
     isGazeMode = !isGazeMode;
     const btn = document.getElementById('btn-gaze-toggle');
     const statusText = document.getElementById('gaze-status-text');
     const timeOptions = document.getElementById('gaze-time-options');
+    const pointer = document.getElementById('gaze-pointer');
 
     if (isGazeMode) {
       document.body.classList.add('gaze-mode-on');
       btn.classList.add('active');
       statusText.textContent = 'ON';
       timeOptions.classList.add('visible');
+      pointer.style.display = 'flex';
       speak('視線入力をオンにしました');
     } else {
       document.body.classList.remove('gaze-mode-on');
       btn.classList.remove('active');
       statusText.textContent = 'OFF';
       timeOptions.classList.remove('visible');
+      pointer.style.display = 'none';
       cancelGazeDwell();
       speak('視線入力をオフにしました');
     }
@@ -643,19 +681,20 @@
   }
 
   function setupGazeInput() {
-    const ring = document.getElementById('gaze-ring');
+    const pointer = document.getElementById('gaze-pointer');
 
-    // カーソル位置にリングを追従
+    // 視線入力ON時は、画面のどこを見ていてもポインタをリアルタイム追従させる
     document.addEventListener('pointermove', (e) => {
       if (!isGazeMode) {
-        ring.style.display = 'none';
+        pointer.style.display = 'none';
         return;
       }
-      ring.style.left = e.clientX + 'px';
-      ring.style.top = e.clientY + 'px';
+      pointer.style.display = 'flex';
+      pointer.style.left = e.clientX + 'px';
+      pointer.style.top = e.clientY + 'px';
     });
 
-    // イベント委譲で動的に生成されたパネルにも対応
+    // 選択可能要素への視線ホバー検知
     document.addEventListener('pointerover', (e) => {
       if (!isGazeMode) return;
       const target = e.target.closest('.gaze-target');
@@ -687,9 +726,9 @@
       target.appendChild(bar);
     }
 
-    const ring = document.getElementById('gaze-ring');
+    const pointer = document.getElementById('gaze-pointer');
     const ringFg = document.getElementById('gaze-ring-progress');
-    ring.style.display = 'flex';
+    pointer.classList.add('dwelling');
 
     function updateDwell(now) {
       if (!isGazeMode || activeGazeTarget !== target) return;
@@ -731,9 +770,9 @@
       if (bar) bar.remove();
       activeGazeTarget = null;
     }
-    const ring = document.getElementById('gaze-ring');
+    const pointer = document.getElementById('gaze-pointer');
     const ringFg = document.getElementById('gaze-ring-progress');
-    if (ring) ring.style.display = 'none';
+    if (pointer) pointer.classList.remove('dwelling');
     if (ringFg) ringFg.style.strokeDashoffset = RING_CIRCUMFERENCE;
   }
 
@@ -767,7 +806,6 @@
 
   function showScreen(id) {
     cancelGazeDwell();
-    // 画面切り替え後0.8秒間は注視確定を待機させ、連続誤選択を防ぐ
     screenChangeCooldownUntil = performance.now() + 800;
 
     document.querySelectorAll('.screen')
