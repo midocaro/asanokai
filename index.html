@@ -61,7 +61,7 @@
     .deco-flower1 { bottom: 18%; left: 8%; animation-duration: 3.5s; }
     .deco-flower2 { bottom: 12%; right: 5%; animation-duration: 3s; font-size: 10vh; }
 
-    /* 上部切り替えスイッチ＆視線入力コントロール */
+    /* 上部切り替えスイッチ＆視線入力コントロール（視線進入禁止エリア） */
     header {
       padding: 8px 12px;
       display: flex;
@@ -138,9 +138,9 @@
     }
 
     .gaze-toggle-btn.active {
-      background: var(--gaze-color);
+      background: #ff6b6b;
       color: white;
-      box-shadow: 0 2px 8px rgba(0, 191, 255, 0.4);
+      box-shadow: 0 2px 8px rgba(255, 107, 107, 0.4);
     }
 
     .gaze-sub-controls {
@@ -297,25 +297,24 @@
     /* 視線位置ポインタ（カメラ算出座標に表示） */
     .gaze-pointer-container {
       position: fixed;
-      width: 84px;
-      height: 84px;
+      width: 90px;
+      height: 90px;
       pointer-events: none;
       z-index: 9999;
       transform: translate(-50%, -50%);
       display: none;
       align-items: center;
       justify-content: center;
-      transition: left 0.06s linear, top 0.06s linear;
     }
 
     .gaze-dot-aura {
       position: absolute;
-      width: 48px;
-      height: 48px;
+      width: 54px;
+      height: 54px;
       border-radius: 50%;
-      background: rgba(0, 191, 255, 0.25);
-      border: 3px solid rgba(0, 150, 255, 0.9);
-      box-shadow: 0 0 14px rgba(0, 191, 255, 0.8);
+      background: rgba(0, 191, 255, 0.22);
+      border: 3px solid rgba(0, 150, 255, 0.85);
+      box-shadow: 0 0 14px rgba(0, 191, 255, 0.75);
     }
 
     .gaze-dot-center {
@@ -330,8 +329,8 @@
 
     .gaze-ring-svg {
       position: absolute;
-      width: 80px;
-      height: 80px;
+      width: 84px;
+      height: 84px;
       transform: rotate(-90deg);
       opacity: 0;
       transition: opacity 0.15s;
@@ -352,8 +351,8 @@
       stroke: var(--gaze-color);
       stroke-width: 8;
       stroke-linecap: round;
-      stroke-dasharray: 201;
-      stroke-dashoffset: 201;
+      stroke-dasharray: 213.6;
+      stroke-dashoffset: 213.6;
     }
 
     /* カメラ確認用ミニプレビュー（右下） */
@@ -361,8 +360,8 @@
       position: fixed;
       bottom: 12px;
       right: 12px;
-      width: 140px;
-      height: 105px;
+      width: 130px;
+      height: 98px;
       border-radius: 12px;
       overflow: hidden;
       border: 3px solid var(--gaze-color);
@@ -376,7 +375,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transform: scaleX(-1); /* 鏡映し */
+      transform: scaleX(-1);
     }
 
     .camera-status-badge {
@@ -421,8 +420,8 @@
 
     .calib-target {
       position: fixed;
-      width: 70px;
-      height: 70px;
+      width: 74px;
+      height: 74px;
       border-radius: 50%;
       background: #ff3b30;
       border: 5px solid #fff;
@@ -504,9 +503,9 @@
 <!-- 視線位置ポインタ＆注視リング -->
 <div id="gaze-pointer" class="gaze-pointer-container">
   <div class="gaze-dot-aura"></div>
-  <svg class="gaze-ring-svg" viewBox="0 0 72 72">
-    <circle class="gaze-ring-bg" cx="36" cy="36" r="32"></circle>
-    <circle id="gaze-ring-progress" class="gaze-ring-fg" cx="36" cy="36" r="32"></circle>
+  <svg class="gaze-ring-svg" viewBox="0 0 76 76">
+    <circle class="gaze-ring-bg" cx="38" cy="38" r="34"></circle>
+    <circle id="gaze-ring-progress" class="gaze-ring-fg" cx="38" cy="38" r="34"></circle>
   </svg>
   <div class="gaze-dot-center"></div>
 </div>
@@ -531,17 +530,18 @@
   <div class="deco deco-flower2">🍀</div>
 </div>
 
-<header>
+<!-- 上部ヘッダー（視線入力では進入不可エリア） -->
+<header id="app-header">
   <div class="mode-switch">
-    <button class="mode-btn active gaze-target" data-mode="auto" onclick="switchMode('auto')">自動読み上げ</button>
-    <button class="mode-btn gaze-target" data-mode="auto-noday" onclick="switchMode('auto-noday')">自動読み上げ<br>（曜日なし）</button>
-    <button class="mode-btn gaze-target" id="btn-select" data-mode="select" onclick="switchMode('select')">セレクト</button>
+    <button class="mode-btn active" data-mode="auto" onclick="switchMode('auto')">自動読み上げ</button>
+    <button class="mode-btn" data-mode="auto-noday" onclick="switchMode('auto-noday')">自動読み上げ<br>（曜日なし）</button>
+    <button class="mode-btn" id="btn-select" data-mode="select" onclick="switchMode('select')">セレクト</button>
   </div>
 
-  <!-- 視線入力切り替え（デフォルトOFF） -->
+  <!-- 視線入力切り替え（初期は機能OFFなので「ONにする」ボタンとして表示） -->
   <div class="gaze-controls">
     <button id="btn-gaze-toggle" class="gaze-toggle-btn" onclick="toggleGazeMode()">
-      📷 視線入力: <span id="gaze-status-text">OFF</span>
+      📷 視線入力 <span id="gaze-action-label">ON</span>
     </button>
     <div id="gaze-sub-controls" class="gaze-sub-controls">
       <button class="time-chip" data-ms="1000" onclick="setGazeDuration(1000)">1.0秒</button>
@@ -599,7 +599,6 @@
 <!-- MediaPipe Vision (ブラウザ内視線・顔ランドマーク検出) -->
 <script type="module">
   import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-
   window.MediaPipeVision = { FaceLandmarker, FilesetResolver };
 </script>
 
@@ -610,7 +609,7 @@
   let currentSelectStep = 0;
   let resetTimeout;
 
-  // カメラ視線トラッキング用変数（デフォルトOFF）
+  // カメラ視線トラッキング用変数（初期状態は機能OFF）
   let isGazeMode = false;
   let faceLandmarker = null;
   let videoStream = null;
@@ -618,28 +617,29 @@
   let gazeDuration = 1500;
   let activeGazeTarget = null;
   let gazeStartTime = 0;
+  let lastOnTargetTime = 0; // 一瞬視線が外れても維持するための猶予タイムスタンプ
   let screenChangeCooldownUntil = 0;
-  const RING_CIRCUMFERENCE = 2 * Math.PI * 32; // 201
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 34; // 213.6
+  const OFF_TARGET_GRACE_MS = 350; // 枠から一瞬外れても0.35秒はゲージを保持して緩く判定
 
-  // 平滑化（スムージング）用の現在座標・生ベクトル
+  // 平滑化（スムージング）用の現在座標（強いローパスフィルタでゆったり動かす）
   let smoothX = window.innerWidth / 2;
-  let smoothY = window.innerHeight / 2;
-  let latestRawGaze = { rx: 0, ry: 0, detected: false };
+  let smoothY = window.innerHeight * 0.55;
 
-  // キャリブレーション範囲（生特徴量の最小・最大マッピング）
+  // キャリブレーション範囲（緩めのデフォルトレンジ）
   let calibBounds = {
-    minX: -0.18,
-    maxX: 0.18,
-    minY: -0.14,
-    maxY: 0.14
+    minX: -0.15,
+    maxX: 0.15,
+    minY: -0.12,
+    maxY: 0.12
   };
   let isCalibrating = false;
   let calibPoints = [
-    { name: "まんなか", x: 0.50, y: 0.50 },
-    { name: "ひだりうえ", x: 0.15, y: 0.22 },
-    { name: "みぎうえ", x: 0.85, y: 0.22 },
-    { name: "ひだりした", x: 0.15, y: 0.82 },
-    { name: "みぎした", x: 0.85, y: 0.82 }
+    { name: "まんなか", x: 0.50, y: 0.55 },
+    { name: "ひだりうえ", x: 0.18, y: 0.28 },
+    { name: "みぎうえ", x: 0.82, y: 0.28 },
+    { name: "ひだりした", x: 0.18, y: 0.82 },
+    { name: "みぎした", x: 0.82, y: 0.82 }
   ];
   let calibStepIndex = 0;
   let calibSamples = [];
@@ -752,15 +752,14 @@
 
   async function enableCameraGaze() {
     const btn = document.getElementById('btn-gaze-toggle');
-    const statusText = document.getElementById('gaze-status-text');
+    const actionLabel = document.getElementById('gaze-action-label');
     const previewBox = document.getElementById('camera-preview-box');
     const statusBadge = document.getElementById('camera-status-badge');
 
-    statusText.textContent = '起動中...';
+    actionLabel.textContent = '起動中...';
     btn.disabled = true;
 
     try {
-      // 1. カメラ許可を要求して映像取得
       videoStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
@@ -770,18 +769,16 @@
       videoEl.srcObject = videoStream;
       await videoEl.play();
       previewBox.style.display = 'block';
-      statusBadge.textContent = 'AIモデル読込中...';
+      statusBadge.textContent = 'AI読込中...';
 
-      // 2. MediaPipe FaceLandmarker 初期化（初回のみダウンロード）
       if (!faceLandmarker) {
-        // ES Module読み込み完了を待機
         let waitCount = 0;
         while (!window.MediaPipeVision && waitCount < 50) {
           await new Promise(r => setTimeout(r, 100));
           waitCount++;
         }
         if (!window.MediaPipeVision) {
-          throw new Error("視線トラッキングライブラリの読み込みに失敗しました。ネット接続を確認してください。");
+          throw new Error("視線トラッキングライブラリの読み込みに失敗しました。");
         }
 
         const { FaceLandmarker, FilesetResolver } = window.MediaPipeVision;
@@ -802,12 +799,12 @@
       isGazeMode = true;
       btn.disabled = false;
       btn.classList.add('active');
-      statusText.textContent = 'ON';
+      // 機能ON中は「OFFにする」という意味で「OFF」と表記
+      actionLabel.textContent = 'OFF';
       document.getElementById('gaze-sub-controls').classList.add('visible');
       document.getElementById('gaze-pointer').style.display = 'flex';
       statusBadge.textContent = '視線検出中';
 
-      // トラッキングループ開始＆キャリブレーションへ
       startTrackingLoop();
       startCalibration();
 
@@ -815,7 +812,7 @@
       console.error(err);
       alert("カメラを起動できませんでした。\nブラウザのカメラ許可を確認してください。\n詳細: " + err.message);
       btn.disabled = false;
-      statusText.textContent = 'OFF';
+      actionLabel.textContent = 'ON';
       previewBox.style.display = 'none';
       if (videoStream) {
         videoStream.getTracks().forEach(t => t.stop());
@@ -840,7 +837,8 @@
 
     const btn = document.getElementById('btn-gaze-toggle');
     btn.classList.remove('active');
-    document.getElementById('gaze-status-text').textContent = 'OFF';
+    // 機能OFFに戻ったので「ONにする」という意味で「ON」と表記
+    document.getElementById('gaze-action-label').textContent = 'ON';
     document.getElementById('gaze-sub-controls').classList.remove('visible');
     document.getElementById('gaze-pointer').style.display = 'none';
     document.getElementById('camera-preview-box').style.display = 'none';
@@ -856,11 +854,9 @@
   }
 
   /* ==========================================
-     黒目（虹彩）＋顔の向きから画面座標を計算
+     黒目（虹彩）＋顔の向きから画面座標を計算（緩め・安定重視）
      ========================================== */
   function computeRawGazeVector(landmarks) {
-    // 左目（映像上は右側）・右目（映像上は左側）の虹彩中心と目頭・目尻
-    // MediaPipe FaceLandmarker 478点: 左虹彩=468, 右虹彩=473
     const leftIris = landmarks[468];
     const rightIris = landmarks[473];
     const noseTip = landmarks[1];
@@ -871,7 +867,6 @@
 
     if (!leftIris || !rightIris) return null;
 
-    // 1. 目の枠内での黒目（虹彩）の相対位置
     const lInner = landmarks[133], lOuter = landmarks[33];
     const rInner = landmarks[362], rOuter = landmarks[263];
 
@@ -883,11 +878,9 @@
     const lCenterY = (landmarks[159].y + landmarks[145].y) / 2;
     const rCenterY = (landmarks[386].y + landmarks[374].y) / 2;
 
-    // 鏡映し（ユーザーが右を見ると映像のxは小さくなる）のため符号を反転
     const irisRelX = -(((leftIris.x - lCenterX) / lEyeWidth) + ((rightIris.x - rCenterX) / rEyeWidth)) / 2;
     const irisRelY = (((leftIris.y - lCenterY) / lEyeWidth) + ((rightIris.y - rCenterY) / rEyeWidth)) / 2;
 
-    // 2. 顔の向き（鼻先と顔中心のズレ）もブレンドして安定化
     const faceCenterX = (leftCheek.x + rightCheek.x) / 2;
     const faceCenterY = (forehead.y + chin.y) / 2;
     const faceWidth = Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y) || 0.1;
@@ -896,16 +889,15 @@
     const headYaw = -(noseTip.x - faceCenterX) / faceWidth;
     const headPitch = (noseTip.y - faceCenterY) / faceHeight;
 
-    // 虹彩の動き(65%) + 顔の向き(35%) を合成
-    const rx = irisRelX * 0.65 + headYaw * 0.35;
-    const ry = irisRelY * 0.65 + headPitch * 0.35;
+    // 顔の向き(55%) + 虹彩(45%) にして微細な目の震えによるブレを抑制
+    const rx = irisRelX * 0.45 + headYaw * 0.55;
+    const ry = irisRelY * 0.45 + headPitch * 0.55;
 
     return { rx, ry };
   }
 
   function startTrackingLoop() {
     const videoEl = document.getElementById('gaze-video');
-    const pointer = document.getElementById('gaze-pointer');
     const badge = document.getElementById('camera-status-badge');
     let lastVideoTime = -1;
 
@@ -919,7 +911,6 @@
         if (results.faceLandmarks && results.faceLandmarks.length > 0) {
           const raw = computeRawGazeVector(results.faceLandmarks[0]);
           if (raw) {
-            latestRawGaze = { rx: raw.rx, ry: raw.ry, detected: true };
             badge.textContent = '👀 視線検出OK';
             badge.style.background = 'rgba(0, 128, 0, 0.75)';
 
@@ -930,10 +921,8 @@
             }
           }
         } else {
-          latestRawGaze.detected = false;
           badge.textContent = '⚠️ 顔が映っていません';
           badge.style.background = 'rgba(200, 0, 0, 0.75)';
-          cancelGazeDwell();
         }
       }
 
@@ -972,9 +961,7 @@
 
   function processCalibrationStep(now, raw) {
     calibSamples.push(raw);
-    // 1点につき約45フレーム（約1.5秒）データを収集
-    if (calibSamples.length >= 45) {
-      // 外れ値を除くため中央値付近の平均を取る
+    if (calibSamples.length >= 40) {
       const sortedX = calibSamples.map(s => s.rx).sort((a, b) => a - b);
       const sortedY = calibSamples.map(s => s.ry).sort((a, b) => a - b);
       const mid = Math.floor(sortedX.length / 2);
@@ -1004,62 +991,97 @@
     document.getElementById('calib-overlay').classList.remove('active');
 
     if (!skipped && calibCollected.length >= 5) {
-      // 左側(1,3)と右側(2,4)の平均からXレンジ算出、上側(1,2)と下側(3,4)からYレンジ算出
       const leftRx = (calibCollected[1].rx + calibCollected[3].rx) / 2;
       const rightRx = (calibCollected[2].rx + calibCollected[4].rx) / 2;
       const topRy = (calibCollected[1].ry + calibCollected[2].ry) / 2;
       const bottomRy = (calibCollected[3].ry + calibCollected[4].ry) / 2;
 
-      // 端まで届きやすいように少し余裕を持たせてマッピング
-      const spanX = (rightRx - leftRx) || 0.2;
-      const spanY = (bottomRy - topRy) || 0.15;
-      calibBounds.minX = leftRx - spanX * 0.18;
-      calibBounds.maxX = rightRx + spanX * 0.18;
-      calibBounds.minY = topRy - spanY * 0.22;
-      calibBounds.maxY = bottomRy + spanY * 0.22;
+      const spanX = (rightRx - leftRx) || 0.16;
+      const spanY = (bottomRy - topRy) || 0.12;
+      // 緩い反応になるよう、端の余裕を大きめに確保
+      calibBounds.minX = leftRx - spanX * 0.25;
+      calibBounds.maxX = rightRx + spanX * 0.25;
+      calibBounds.minY = topRy - spanY * 0.30;
+      calibBounds.maxY = bottomRy + spanY * 0.30;
     }
 
-    screenChangeCooldownUntil = performance.now() + 800;
+    screenChangeCooldownUntil = performance.now() + 900;
     speak('準備ができました');
   }
 
   /* ==========================================
-     視線ポインタ更新＆要素の注視判定
+     広い当たり判定でターゲットを探すヘルパー
+     ========================================== */
+  function findRelaxedGazeTarget(x, y) {
+    // まず中心点、次に周囲8方向（半径32px）をチェックして枠ギリギリでも拾う
+    const offsets = [
+      [0, 0],
+      [-28, 0], [28, 0], [0, -28], [0, 28],
+      [-20, -20], [20, -20], [-20, 20], [20, 20]
+    ];
+    for (const [dx, dy] of offsets) {
+      const el = document.elementFromPoint(x + dx, y + dy);
+      if (el) {
+        const target = el.closest('.gaze-target');
+        if (target && !target.disabled) {
+          return target;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* ==========================================
+     視線ポインタ更新＆要素の注視判定（緩やかモード）
      ========================================== */
   function updateGazeCursorAndDwell(now, raw) {
-    // 正規化（0.0 〜 1.0）
     let normX = (raw.rx - calibBounds.minX) / (calibBounds.maxX - calibBounds.minX);
     let normY = (raw.ry - calibBounds.minY) / (calibBounds.maxY - calibBounds.minY);
 
-    normX = Math.max(0.02, Math.min(0.98, normX));
-    normY = Math.max(0.02, Math.min(0.98, normY));
+    normX = Math.max(0.03, Math.min(0.97, normX));
+    normY = Math.max(0.02, Math.min(0.97, normY));
+
+    // 上部ヘッダー領域には視線ポインタが絶対に入らないよう下限Y座標を設定
+    const headerEl = document.getElementById('app-header');
+    const minAllowedY = (headerEl ? headerEl.getBoundingClientRect().bottom : 70) + 18;
 
     const targetX = normX * window.innerWidth;
-    const targetY = normY * window.innerHeight;
+    const rawTargetY = normY * window.innerHeight;
+    const targetY = Math.max(minAllowedY, rawTargetY);
 
-    // ローパスフィルタで手ブレ・目の微動を滑らかに補正
-    smoothX = smoothX * 0.78 + targetX * 0.22;
-    smoothY = smoothY * 0.78 + targetY * 0.22;
+    // 不感帯（デッドゾーン）：小さな目の揺れ（18px未満）は無視してピタッと止める
+    const dist = Math.hypot(targetX - smoothX, targetY - smoothY);
+    if (dist > 18) {
+      // 強いスムージング（0.88 : 0.12）でゆっくり滑らかに追従
+      smoothX = smoothX * 0.88 + targetX * 0.12;
+      smoothY = smoothY * 0.88 + targetY * 0.12;
+    }
+    smoothY = Math.max(minAllowedY, smoothY);
 
     const pointer = document.getElementById('gaze-pointer');
     pointer.style.display = 'flex';
     pointer.style.left = smoothX + 'px';
     pointer.style.top = smoothY + 'px';
 
-    // 視線座標の真下にある要素を取得（ポインタ自身は pointer-events: none なので透過）
-    const elUnderGaze = document.elementFromPoint(smoothX, smoothY);
-    const gazeTarget = elUnderGaze ? elUnderGaze.closest('.gaze-target') : null;
+    const gazeTarget = findRelaxedGazeTarget(smoothX, smoothY);
 
-    if (!gazeTarget || gazeTarget.disabled) {
+    // どこにも当たっていない場合でも、猶予時間（350ms）以内なら現在のターゲットを保持
+    if (!gazeTarget) {
+      if (activeGazeTarget && (now - lastOnTargetTime < OFF_TARGET_GRACE_MS)) {
+        return;
+      }
       cancelGazeDwell();
       return;
     }
+
+    lastOnTargetTime = now;
 
     // 別のパネルに視線が移った場合
     if (activeGazeTarget !== gazeTarget) {
       cancelGazeDwell();
       activeGazeTarget = gazeTarget;
       gazeStartTime = now;
+      lastOnTargetTime = now;
       gazeTarget.classList.add('gaze-hovered');
 
       let bar = gazeTarget.querySelector('.gaze-progress-bar');
